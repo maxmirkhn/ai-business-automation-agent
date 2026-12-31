@@ -1,0 +1,5 @@
+date,type,category,amount
+2026-12-01,revenue,Sales,500000
+2026-12-10,revenue,Services,350000
+2026-12-12,expense,Maintenance,320000
+2026-12-18,expense,Operations,200000

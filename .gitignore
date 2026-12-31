@@ -1,0 +1,12 @@
+node_modules/
+.env
+.env.*
+!.env.example
+dist/
+coverage/
+*.log
+*.csv
+!/sample.csv
+report-*.txt
+.DS_Store
+Thumbs.db
