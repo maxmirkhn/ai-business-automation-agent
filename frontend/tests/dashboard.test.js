@@ -78,6 +78,8 @@ test('dashboard with local Express and headless Chrome', async t => {
       : { finish_reason:'stop', message:{role:'assistant', content:'Mock explanation'} };
     return Response.json({ choices:[choice] });
   });
+  process.env.LLM_PROVIDER = 'gemini';
+  process.env.GEMINI_API_KEY = 'gemini-test-placeholder';
   process.env.LLM_MODEL = 'mock';
   process.env.LLM_API_KEY = 'test-only-placeholder';
   process.env.LLM_ENABLED = 'true';

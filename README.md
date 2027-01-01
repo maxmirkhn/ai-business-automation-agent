@@ -1,6 +1,6 @@
 # Ledgerly · AI Business Automation Agent
 
-A local React and Express dashboard for exploring synthetic business transactions. Upload a CSV, compare revenue and expenses, find the largest expense category and download a monthly report. All four tasks work without an API key. Free-form questions use an optional OpenAI integration tested with a mock provider.
+A React and Express dashboard for exploring synthetic business transactions. Upload a CSV, compare revenue and expenses, find the largest expense category and download a monthly report. All four tasks work without an API key. For free-form questions, choose [Gemini 3.5 Flash-Lite](#gemini-free-tier-setup) or [local Qwen3](#local-ai-setup).
 
 [Run locally](#run-locally) · [Try the sample report](#try-the-sample-report) · [Testing and limitations](#testing-and-limitations)
 
@@ -93,16 +93,37 @@ Use UTF-8 CSV with unique headers. Column order is flexible and extra columns ar
 
 Use `YYYY-MM` to select a month or omit it for `all`. Summary fields include `revenuePaise`, `expensesPaise`, `netProfitPaise`, `transactionCount`, `expensesByCategory` and `highestExpense` (null without expenses). Divide paise by 100 for rupees. The report already formats INR. Missing months and unavailable datasets return 404, unsafe totals 422 and full storage 503.
 
-## Optional AI agent
+## Gemini free-tier setup
 
-The backend uses [OpenAI Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create/) with [function calling](https://developers.openai.com/api/docs/guides/function-calling). No provider account or model was available for live verification. Tests use mocked responses. No model is selected by default.
+Ledgerly supports [Gemini 3.5 Flash-Lite](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite) through [Google's Chat Completions endpoint](https://ai.google.dev/gemini-api/docs/openai). Choose a **Free tier** project with billing disabled in [Google AI Studio](https://aistudio.google.com/api-keys). The app cannot verify your billing tier. Google limits free usage and may use free-tier content to improve products. Review [pricing and data use](https://ai.google.dev/gemini-api/docs/pricing). Use only synthetic questions, category labels and data.
 
-For approved synthetic requests only, set `LLM_MODEL` to an accessible Chat Completions model supporting strict tools and parallel tool control. Set `LLM_API_KEY` privately and `LLM_ENABLED=true` in `backend/.env`. Restart the backend and upload the sample again. Requests may cost money. Leave AI disabled for local calculations.
+In the ignored `backend/.env`, set `LLM_PROVIDER=gemini`, `LLM_ENABLED=true` and enter the key in `GEMINI_API_KEY`. Leave `LLM_MODEL` unchanged for switching back to Qwen. Keep secrets out of the frontend and the example file. Restart Express after changing settings.
 
-The first request sends the question, instructions and schemas. The second includes formatted totals, transaction count and up to ten leading expense categories with their labels. Keep questions and category labels synthetic and free of secrets. The server keeps raw rows and dataset IDs local. It requests `store: false`. One tool call is allowed within a 20-second shared timeout.
+Run `npm.cmd run ai:check` in backend to check configuration offline. After verifying the project is on the free tier, `npm.cmd run ai:check -- --live` sends two synthetic questions with up to four Google API requests. The app sends the question, instructions, schemas and calculated totals with up to ten category labels. When quota runs out, the app reports the error without retries or provider switching. The local summary and report still work. Switch back manually with `LLM_PROVIDER=local` and the setup below.
 
-After uploading with the example above, use the same PowerShell session for an approved live check.
+## Local AI setup
 
+The default provider runs [Qwen3 1.7B](https://huggingface.co/Qwen/Qwen3-1.7B-GGUF) locally with [llama.cpp](https://github.com/ggml-org/llama.cpp/releases/tag/b13870). No API key, credits or hosted inference service is required. The one-time Windows x64 download is approximately 1.87 GB plus space to unpack the runtime. The setup script checks both SHA-256 hashes. Downloads stay in the ignored `.local-ai` folder.
+
+Use the settings from [backend/.env.example](backend/.env.example) in `backend/.env`. For an existing setup, set `LLM_PROVIDER=local`, `LLM_MODEL=qwen3-1.7b` and `LLM_ENABLED=true`, then restart Express. Leave the key blank.
+
+In a separate PowerShell terminal from the project root, run the following commands. Skip setup on subsequent starts.
+
+```powershell
+cd backend
+npm.cmd run ai:setup
+npm.cmd run ai:start
+```
+
+Leave that terminal open for chat. The launcher uses NVIDIA Vulkan when detected. To force CPU execution, set `$env:LLM_DEVICE='none'` before starting. The model listens on 127.0.0.1:18080 in offline mode. It does not fall back to an external provider. If the model is stopped, quick questions and TXT reports still work.
+
+From another backend terminal, run `npm.cmd run ai:check` to inspect configuration. With local settings, `npm.cmd run ai:check -- --live` asks the running local model two questions and checks tool selection, period, profit and report contents. Review both explanations for accuracy.
+
+The model sees the question, instructions and tool schemas, then computed figures and up to ten leading expense categories. Use synthetic data. The backend keeps raw transactions and IDs out of model requests. One tool call is allowed per question within a shared 20-second timeout.
+
+**Optional paid provider.** Only an explicit `LLM_PROVIDER=openai` selects OpenAI. This requires a compatible OpenAI model and a private key. Both dashboard chat and live checks can incur charges in that mode. Keep the local provider selected for offline use.
+
+After uploading with the example above, run this in the same PowerShell session.
 ```powershell
 $body = @{datasetId=$data.datasetId; question='What was the profit in December 2026?'} | ConvertTo-Json
 $result = Invoke-RestMethod "$api/agent" -Method Post -ContentType 'application/json' -Body $body
@@ -118,7 +139,8 @@ The API returns 422 for no tool selection, 429 for provider rate limits, 502 for
 ## Testing and limitations
 
 - Run `npm.cmd test` in `backend` for calculation, CSV, HTTP and mocked agent tests. In `frontend`, run `npm.cmd test` for the browser workflow, then `npm.cmd run build`. Both dependency trees must be installed for the browser test.
-- The browser test verifies the downloaded report, a mocked provider response through Express, failed uploads, missing months, narrow layouts, expired sample recovery and a simulated backend outage. Live model choice and answer quality remain unverified.
+- The browser test verifies the downloaded report, a mocked provider response through Express, failed uploads, missing months, narrow layouts, expired sample recovery and a simulated backend outage.
+- Separate live checks ran against Gemini 3.5 Flash-Lite through the backend and Qwen3 1.7B through Chrome. Both selected `analyzeData` for the December profit question and `generateReport` for the report request. Both returned the expected ₹3,30,000 profit. Other prompts and datasets can produce different results.
 - The dashboard groups categories after the first five into one chart slice. The text report lists all spending categories. Zero-value rows count as transactions and contribute no spending. This demo computes profit as recorded revenue minus recorded expenses.
 - This is a single-machine demo. Datasets share a bounded process store. IDs provide access to the corresponding dataset. There are no accounts, ownership checks or durable backups. The dashboard can retain a displayed summary after server expiry until a reload or fresh request.
 - Before any shared deployment, add authentication, per-user database isolation, request limits, data retention controls, model cost controls and deployment monitoring. Keep private CSVs, downloaded reports and secrets out of Git.

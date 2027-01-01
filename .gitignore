@@ -10,3 +10,5 @@ coverage/
 report-*.txt
 .DS_Store
 Thumbs.db
+.local-ai/
+*.gguf

@@ -6,7 +6,10 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "ai:check": "node scripts/check-ai.js",
+    "ai:start": "node scripts/start-local.js",
+    "ai:setup": "powershell -NoProfile -File scripts/setup-local.ps1"
   },
   "keywords": [],
   "author": "",
